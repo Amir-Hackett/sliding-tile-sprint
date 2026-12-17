@@ -56,15 +56,22 @@ def main():
     for i in range(8):
         goal |= (i + 1) << (4 * i)
     G = {goal: 0}
-    layer = [(goal, 8)]
+    # each layer is kept as 9 lists by blank cell, so a move's shift and
+    # multiplier are fixed over a whole list
+    layer = [[] for _ in range(9)]
+    layer[8].append(goal)
     for d in range(1, RB + 1):
-        nxt = []
-        for s, z in layer:
-            for j, sj, m in MV[z]:
-                n = s + (s >> sj & 15) * m
-                if n not in G:
-                    G[n] = d
-                    nxt.append((n, j))
+        nxt = [[] for _ in range(9)]
+        for z in range(9):
+            B = layer[z]
+            if B:
+                for j, sj, m in MV[z]:
+                    out = nxt[j]
+                    for s in B:
+                        n = s + (s >> sj & 15) * m
+                        if n not in G:
+                            G[n] = d
+                            out.append(n)
         layer = nxt
     R1 = RB + 1
     Gget = G.get
@@ -79,6 +86,23 @@ def main():
                     return True
             return False
         r1 = rem - 1
+        if r1 < R1:
+            # children outside the ball can only succeed through a grandchild in it
+            # (the lookup-only case above, inlined)
+            for j, sj, m, dmt in MP[z * 10 + prev + 1]:
+                v = key >> sj & 15
+                n = key + v * m
+                e = Gget(n)
+                if e is not None:
+                    if e <= rem:
+                        return True
+                    continue
+                if md + dmt[v] <= rem:
+                    for j2, sj2, m2, dmt2 in MP[j * 10 + z + 1]:
+                        e = Gget(n + (n >> sj2 & 15) * m2)
+                        if e is not None and e <= r1:
+                            return True
+            return False
         for j, sj, m, dmt in MP[z * 10 + prev + 1]:
             v = key >> sj & 15
             n = key + v * m
